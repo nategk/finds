@@ -172,6 +172,7 @@ test("intake: replies with board links, takes data: photos, and publishes a plan
   const desk = plan.searches.find(x => x.searchId === "search-desk");
   assert.equal(desk.board, "http://localhost/?s=search-desk");
   assert.ok(desk.listings >= 2);
+  assert.ok("home" in desk && "homeGeo" in desk, "the plan carries each search's own location");
   assert.equal((await api.intake.GET(req("/api/intake"))).status, 400);
 });
 

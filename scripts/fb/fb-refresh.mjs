@@ -16,7 +16,10 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 
 const LOC = JSON.parse(readFileSync(new URL("./locations.json", import.meta.url)));
-const locFor = id => ({ ...LOC.default, ...(LOC.searches[id] || {}) });
+// A search's location: the app's own setting (its `home`, geocoded) beats the default;
+// locations.json can still override one search.
+const homes = new Map();
+const locFor = id => { const h = homes.get(id); return { ...LOC.default, ...(h?.lat ? { lat: h.lat, lon: h.lon } : {}), ...(LOC.searches[id] || {}) }; };
 // Pin the search to the search's own location; Facebook otherwise uses whatever the profile last had.
 const withLocation = (url, l) => { const u = new URL(url); u.searchParams.set("latitude", l.lat); u.searchParams.set("longitude", l.lon); u.searchParams.set("radius", l.radiusKm); return u.href; };
 const rank = (c, l) => { const i = (l.prefer || []).findIndex(p => c.location.toLowerCase().includes(p.toLowerCase())); return i < 0 ? 99 : i; };
@@ -49,6 +52,7 @@ const halted = async page => /checkpoint|captcha|\/login/i.test(page.url()) ||
 class Stop extends Error {}
 
 const { searches } = await board.plan();
+for (const x of searches) if (x.homeGeo?.lat) homes.set(x.searchId, { lat: x.homeGeo.lat, lon: x.homeGeo.lon });
 const only = process.argv.find(a => a.startsWith("--only="))?.slice(7);
 const jobs = args.has("--favorites-only") ? [] : searches.filter(s => s.links?.length && (!only || s.searchId === only));
 if (!jobs.length && only) { log("nothing to search"); process.exit(0); }
@@ -105,6 +109,44 @@ const matchSearch = (title, all) => {
   return all.find(s => [s.name, ...s.links.map(l => new URL(l.url).searchParams.get("query") || "")]
     .some(q => { const w = words(q); return w.length && w.every(x => t.has(x)); }));
 };
+
+// --query="king bed frame" [--max=1800] [--top=25] [--save=<searchId>]
+// One-off search for a request: compact lines out, nothing posted unless --save. Capped per day
+// (every run is a real browsing session on the user's Facebook account).
+const arg = k => process.argv.find(a => a.startsWith(k + "="))?.slice(k.length + 1);
+if (arg("--query")) {
+  const stateFile = path.join(os.homedir(), ".local/state/finds-fb/adhoc.json");
+  const day = new Date().toISOString().slice(0, 10);
+  let st = { day, n: 0 }; try { st = JSON.parse(readFileSync(stateFile)); } catch {}
+  if (st.day !== day) st = { day, n: 0 };
+  if (st.n >= 10) { console.log("Daily ad-hoc limit (10) reached; try again tomorrow."); process.exit(3); }
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  mkdirSync(path.dirname(stateFile), { recursive: true });
+  writeFileSync(stateFile, JSON.stringify({ day, n: st.n + 1 }));
+
+  const sid = arg("--save") || [...homes.keys()][0];
+  const u = new URL("https://www.facebook.com/marketplace/nyc/search");
+  u.searchParams.set("query", arg("--query")); u.searchParams.set("sortBy", "creation_time_descend"); u.searchParams.set("exact", "false");
+  if (arg("--max")) u.searchParams.set("maxPrice", arg("--max"));
+  const loc = locFor(sid), cards = new Map();
+  const page = await ctx.newPage();
+  try {
+    await page.goto(withLocation(u.href, loc), { waitUntil: "domcontentloaded" });
+    await pause(4000, 8000);
+    if (await halted(page)) { console.log("STOPPED: checkpoint or login wall"); process.exitCode = 2; }
+    else { await page.mouse.wheel(0, 900); await pause(2000, 4000); await readCards(page, cards); }
+  } finally { await page.close(); }
+  const list = [...cards.values()].sort((a, b) => rank(a, loc) - rank(b, loc));
+  console.log(`${list.length} results for "${arg("--query")}"`);
+  for (const c of list.slice(0, +arg("--top") || 25)) console.log(`${c.price || "?"} | ${c.title} | ${c.location} | ${c.url}`);
+  if (arg("--save") && list.length) {
+    const { keep } = await board.screen(sid, list);
+    const items = []; for (const k of keep.slice(0, MAX_PER_SEARCH)) items.push(await openListing(cards.get(k)));
+    if (items.length) console.log(`saved ${(await board.add(sid, items)).added} to ${sid}`);
+  }
+  await ctx.close();
+  process.exit(process.exitCode || 0);
+}
 
 // --shortlist=searchId:itemId,searchId:itemId  add those listings and put them on the Shortlist.
 const manual = process.argv.find(a => a.startsWith("--shortlist="));

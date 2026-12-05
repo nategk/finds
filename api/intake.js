@@ -8,7 +8,9 @@
 //   Every reply carries `board` links into the app (?s=<search>, ?l=<listing>).
 //
 // GET /api/intake?source=Facebook%20Marketplace   (public, like the snapshot)
-//   -> { searches: [{ searchId, name, collection, links, listings, board }] }
+//   -> { searches: [{ searchId, name, collection, home, homeGeo, links, listings, board }] }
+//   `home`/`homeGeo` ({lat, lon}) is the search's own location (set in the app);
+//   an integration should pin its searches there.
 //   what an integration should search: each active search's saved links for
 //   that source.
 import * as intake from "../lib/intake.js";
