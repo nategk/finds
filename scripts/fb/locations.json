@@ -1,0 +1,5 @@
+{
+  "default": { "zip": "10069", "lat": 40.7767, "lon": -73.9893, "radiusKm": 25,
+    "prefer": ["Upper West Side", "Manhattan", "New York, NY"] },
+  "searches": {}
+}

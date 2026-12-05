@@ -1,0 +1,7 @@
+{
+  "name": "finds-fb-refresh",
+  "private": true,
+  "type": "module",
+  "description": "Pi-side Facebook Marketplace refresh for Finds. Separate from the app's dependencies.",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}
