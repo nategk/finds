@@ -25,9 +25,6 @@
     "api/intake.js": {
       "maxDuration": 300
     },
-    "api/admin/media.js": {
-      "maxDuration": 300
-    },
     "api/admin/rescore.js": {
       "maxDuration": 300
     },
