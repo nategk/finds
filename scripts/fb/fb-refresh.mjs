@@ -70,6 +70,7 @@ const readCards = async (page, into) => {
     const id = f.href.match(/\/marketplace\/item\/(\d+)/)?.[1];
     if (!id || into.has("fb-" + id)) continue;
     if (f.lines.some(l => /^sold\b/i.test(l))) continue;                       // sold: skip
+    if (f.lines.some(l => /^unread\b|listing you saved|price is now/i.test(l))) continue;   // notification-panel links, not result cards
     const prices = f.lines.filter(l => /^(\$[\d,]+|free)$/i.test(l));
     const price = prices[prices.length - 1] || "";                               // price drops show old then new
     const rest = f.lines.filter(l => !prices.includes(l) && !/^(just listed|sponsored|free shipping|\d+:\d+)/i.test(l));
