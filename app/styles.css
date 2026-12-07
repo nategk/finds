@@ -282,6 +282,8 @@ pre.text { white-space: pre-wrap; font: 400 14px/20px var(--font); margin: 8px 0
 /* ---- Geist Modal (material-modal) ---- */
 dialog { border: 0; border-radius: 12px; background: var(--background-100); color: var(--gray-1000); padding: 24px; width: min(520px, calc(100vw - 32px)); box-shadow: var(--shadow-modal); }
 dialog::backdrop { background: rgb(0 0 0 / .35); }
+.why-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.why-chips .chip { height: 32px; padding: 0 14px; font-size: 14px; }
 dialog form { display: grid; gap: 16px; }
 dialog h2 { margin: 0; font: 600 24px/32px var(--font); letter-spacing: -.96px; }
 dialog label { display: grid; gap: 8px; font: 500 13px/16px var(--font); color: var(--gray-900); }
