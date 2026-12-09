@@ -11,6 +11,7 @@
 // Env: FINDS_URL, ADMIN_TOKEN (from ~/.config/finds/env, see install.sh).
 import { chromium } from "playwright-core";
 import { finds } from "../../clients/finds.mjs";
+import { splitByRules } from "../../lib/prefilter.js";
 import os from "node:os";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -50,6 +51,15 @@ const dry = args.has("--dry");
 const halted = async page => /checkpoint|captcha|\/login/i.test(page.url()) ||
   /confirm you.re human|going too fast|temporarily blocked|log in to continue/i.test(await page.locator("body").innerText().catch(() => ""));
 class Stop extends Error {}
+
+// Free rule filter (lib/prefilter.js), run here before anything goes to Claude: cards are
+// checked by title before screening, opened posts by title + text before they're sent to be
+// scored. Drops are logged, never sent.
+const filterStage = (sid, items, stage) => {
+  const { keep, dropped } = splitByRules(sid, items);
+  for (const d of dropped) log(`  skip (${stage}): ${d.item.title?.slice(0, 60)} - ${d.why}`);
+  return { keep, dropped: dropped.length };
+};
 
 const { searches } = await board.plan();
 for (const x of searches) if (x.homeGeo?.lat) homes.set(x.searchId, { lat: x.homeGeo.lat, lon: x.homeGeo.lon });
@@ -140,8 +150,10 @@ if (arg("--query")) {
   console.log(`${list.length} results for "${arg("--query")}"`);
   for (const c of list.slice(0, +arg("--top") || 25)) console.log(`${c.price || "?"} | ${c.title} | ${c.location} | ${c.url}`);
   if (arg("--save") && list.length) {
-    const { keep } = await board.screen(sid, list);
-    const items = []; for (const k of keep.slice(0, MAX_PER_SEARCH)) items.push(await openListing(cards.get(k)));
+    const cardsOk = filterStage(sid, list, "title").keep;
+    const { keep } = cardsOk.length ? await board.screen(sid, cardsOk) : { keep: [] };
+    const opened = []; for (const k of keep.slice(0, MAX_PER_SEARCH)) opened.push(await openListing(cards.get(k)));
+    const items = filterStage(sid, opened, "text").keep;
     if (items.length) console.log(`saved ${(await board.add(sid, items)).added} to ${sid}`);
   }
   await ctx.close();
@@ -167,7 +179,7 @@ if (manual) {
 
 try {
   for (const s of jobs) {
-    const row = { search: s.searchId, read: 0, kept: 0, added: 0 };
+    const row = { search: s.searchId, read: 0, ruled: 0, kept: 0, added: 0 };
     report.push(row);
     const cards = new Map();
     for (const link of s.links) {
@@ -185,11 +197,18 @@ try {
     if (!cards.size) continue;
     if (dry) { log(s.searchId, "cards", cards.size, [...cards.values()].slice(0, 3)); continue; }
 
-    const { keep } = await board.screen(s.searchId, [...cards.values()].sort((a, b) => rank(a, locFor(s.searchId)) - rank(b, locFor(s.searchId))));
+    const byRank = [...cards.values()].sort((a, b) => rank(a, locFor(s.searchId)) - rank(b, locFor(s.searchId)));
+    const cardsOk = filterStage(s.searchId, byRank, "title");
+    row.ruled = cardsOk.dropped;
+    if (!cardsOk.keep.length) continue;
+    const { keep } = await board.screen(s.searchId, cardsOk.keep);
     const todo = keep.slice(0, Math.min(MAX_PER_SEARCH, MAX_TOTAL - opened));
     row.kept = todo.length;
-    const items = [];
-    for (const key of todo) items.push(await openListing(cards.get(key)));
+    const openedItems = [];
+    for (const key of todo) openedItems.push(await openListing(cards.get(key)));
+    const textOk = filterStage(s.searchId, openedItems, "text");
+    row.ruled += textOk.dropped;
+    const items = textOk.keep;
     if (items.length) row.added = (await board.add(s.searchId, items)).added;   // right away: photo URLs expire
   }
 
@@ -232,5 +251,5 @@ for (const r of report) {
   if (r.favorites) {
     log(`favorites: read ${r.favorites.read}, shortlisted ${r.favorites.shortlisted}, unmatched ${r.favorites.unmatched.length}`);
     r.favorites.unmatched.slice(0, 15).forEach(u => log("  ?", u));
-  } else log(`${r.search}: read ${r.read}, kept ${r.kept}, added ${r.added}`);
+  } else log(`${r.search}: read ${r.read}, rules dropped ${r.ruled}, kept ${r.kept}, added ${r.added}`);
 }
