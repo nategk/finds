@@ -61,16 +61,21 @@ export function statusesFor(search) { return (search && search.statuses && searc
 
 // "All" leaves out archived listings; they only show under their own tab,
 // set apart at the end.
+// A listing that hasn't been scored yet stays out of To review (and All) until it is:
+// unscored ones were never run through the filter + scoring, so they'd just be noise.
+export const unscored = (search, l) => groupOf(search, l.status) === "review" && l.score == null;
+
 export function inTab(search, l, tab) {
   const group = groupOf(search, l.status);
+  if (unscored(search, l)) return false;
   return tab === "all" ? group !== "archived" : group === tab;
 }
 
 export function tabs(search, listings, current) {
   const counts = { all: 0 };
   for (const g of GROUPS) counts[g.key] = 0;
-  for (const l of listings) counts[groupOf(search, l.status)]++;
-  counts.all = listings.length - counts.archived;
+  for (const l of listings) if (!unscored(search, l)) counts[groupOf(search, l.status)]++;
+  counts.all = counts.review + counts.shortlist + counts.active + counts.done;
   const button = g =>
     `<button class="tab" type="button" data-tab="${g.key}" aria-pressed="${g.key === current}">${esc(g.label)}<span class="n">${counts[g.key]}</span></button>`;
   const open = [{ key: "all", label: "All" }, ...GROUPS.filter(g => g.key !== "archived" && (counts[g.key] > 0 || g.key === "review" || g.key === "shortlist"))];

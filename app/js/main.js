@@ -123,7 +123,7 @@ function render() {
   } else {
     $("#title-wrap").textContent = store.hasData ? "No finds yet" : status.syncing ? "Loading…" : "No finds yet";
   }
-  const openCount = s => listingsFor(state, s).filter(l => groupOf(s, l.status) !== "archived").length;
+  const openCount = s => listingsFor(state, s).filter(l => groupOf(s, l.status) !== "archived" && !ui.unscored(s, l)).length;
   $("#items").hidden = !store.hasData && !state.searches.length;
   $("#items").innerHTML = ui.items(tabItems, search || {}, openCount) + `<button class="item more" type="button" id="board-btn" aria-label="Finds: add, rename, archive">⋯</button>`;
   // Refresh the open Finds menu, unless an edit is in progress there.
