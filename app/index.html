@@ -83,6 +83,26 @@
   <div class="sheet-body" id="lists-body"></div>
 </dialog>
 
+<dialog id="why" aria-labelledby="why-title">
+  <form method="dialog" id="why-form">
+    <h2 id="why-title">Why pass?</h2>
+    <div class="why-chips" role="group" aria-label="Common reasons">
+      <button class="chip" type="button" data-why="Price" aria-pressed="false">Price</button>
+      <button class="chip" type="button" data-why="Size" aria-pressed="false">Size</button>
+      <button class="chip" type="button" data-why="Style" aria-pressed="false">Style</button>
+      <button class="chip" type="button" data-why="Condition" aria-pressed="false">Condition</button>
+      <button class="chip" type="button" data-why="Location" aria-pressed="false">Location</button>
+    </div>
+    <label>Anything else (optional)
+      <input id="why-text" name="why" autocomplete="off" placeholder="Too deep for the room, wrong wood tone…">
+    </label>
+    <div class="row">
+      <button class="btn" value="skip" formnovalidate>Skip</button>
+      <button class="btn primary" value="save">Save reason</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="settings">
   <form method="dialog" id="settings-form">
     <h2>Data source</h2>
