@@ -26,7 +26,9 @@ desktop/Chrome is available), add new matches, drop expired and wrong ones,
 rank. Never touch archived searches. Be token-efficient: print compact
 lists, not full snapshots. Before or after a crawl, read the notes on
 Passed and Shortlisted listings (skip generated seed notes: VINs, "ask
-about…", "Pruned:") to learn what the user likes and dislikes. Propose
+about…", "Pruned:") to learn what the user likes and dislikes. A "Passed: …" line
+in the notes is the reason he gave when passing (tapped tags like
+price/size/style/condition/location, plus free text): weigh those most. Propose
 criteria updates and **confirm them with the user before editing a
 search's criteria**.
 

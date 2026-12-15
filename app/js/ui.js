@@ -226,6 +226,10 @@ function rankMenu(l, group, rankCount) {
   return `<label class="rank${ranked ? " on" : ""}" title="${ranked ? "Your rank: change or unrank" : "Rank it"}"><select data-rank aria-label="Your rank">${opts}</select></label>`;
 }
 
+// "Sold" stays the stored status (the crawl sets it when a post is gone);
+// it reads "Sold/deleted" since a seller deleting the post looks the same.
+export const statusText = label => /^sold$/i.test(label) ? "Sold/deleted" : label;
+
 // Before a listing is shortlisted (still "to review"): two clear buttons.
 // Pass uses the search's "Passed" status (else its first archived one).
 function decide(statuses, group) {
@@ -259,8 +263,8 @@ export function card(search, l, pendingIds, expanded = new Set(), rankCount = 0)
     `<button class="chip${has.has(x.label) ? " on" : ""}" type="button" data-feature="${esc(x.label)}" aria-pressed="${has.has(x.label)}" title="${has.has(x.label) ? "Has it" : "Not known to have it"}${x.points ? ` (${x.points > 0 ? "+" : ""}${x.points} fit)` : ""}: tap to toggle">${esc(x.label)}</button>`
   ).join("");
   const scoreTitle = f.boost ? `${f.base} on the criteria ${f.boost > 0 ? "+" : "−"} ${Math.abs(f.boost)} for ${f.matched.map(x => x.label).join(", ")}` : "Fit score on the criteria";
-  const opts = statuses.map(s => `<option${s.label === l.status ? " selected" : ""}>${esc(s.label)}</option>`).join("")
-    + (l.status && !statuses.some(s => s.label === l.status) ? `<option selected>${esc(l.status)}</option>` : "");
+  const opts = statuses.map(s => `<option value="${esc(s.label)}"${s.label === l.status ? " selected" : ""}>${esc(statusText(s.label))}</option>`).join("")
+    + (l.status && !statuses.some(s => s.label === l.status) ? `<option value="${esc(l.status)}" selected>${esc(statusText(l.status))}</option>` : "");
   const open = expanded.has(l.id);
   const long = (l.summary || "").length > 120 || !!l.description;
   const price = l.price !== null && l.price !== undefined ? `<span class="price">${money(l.price)}</span>` : "";

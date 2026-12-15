@@ -346,12 +346,46 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest("button[data-decide]");
-  if (b) store.update(b.closest(".card").dataset.id, { status: b.dataset.decide });
+  if (!b) return;
+  const id = b.closest(".card").dataset.id;
+  store.update(id, { status: b.dataset.decide });
+  askWhy(id, b.dataset.decide);
+});
+
+// After a pass, ask why (one tap or a few words) so future crawls can learn
+// the taste. The pass is already saved; skipping or closing keeps it as is.
+// The reason goes on the listing's notes as a "Passed: …" line.
+let whyFor = null;
+function askWhy(id, status) {
+  if (!/^passed$/i.test(status)) return;
+  whyFor = id;
+  $("#why-form").reset();
+  for (const c of document.querySelectorAll("[data-why]")) { c.classList.remove("on"); c.setAttribute("aria-pressed", "false"); }
+  $("#why").showModal();
+}
+$("#why").addEventListener("click", e => {
+  const c = e.target.closest && e.target.closest("[data-why]");
+  if (!c) return;
+  const on = !c.classList.contains("on");
+  c.classList.toggle("on", on);
+  c.setAttribute("aria-pressed", String(on));
+});
+$("#why").addEventListener("close", () => {
+  const id = whyFor; whyFor = null;
+  if (!id || $("#why").returnValue !== "save") return;
+  const tags = [...document.querySelectorAll("[data-why].on")].map(c => c.dataset.why.toLowerCase());
+  const text = $("#why-text").value.trim();
+  const reason = [tags.join(", "), text].filter(Boolean).join(". ");
+  const l = store.state.listings.find(x => x.id === id);
+  if (!reason || !l) return;
+  const line = `Passed: ${reason}`;
+  store.update(id, { notes: l.notes ? `${l.notes.trimEnd()}\n${line}` : line });
 });
 document.addEventListener("change", e => {
   if (e.target.matches("select[data-status]")) {
     const id = e.target.closest(".card").dataset.id, status = e.target.value;
     store.update(id, { status });
+    askWhy(id, status);
     // Leaving the shortlist / in progress drops its rank; the rest close up.
     const search = currentSearch(store.state), l = store.state.listings.find(x => x.id === id);
     if (l && l.rank != null && !rankable(groupOf(search, status))) setRank(id, null);
